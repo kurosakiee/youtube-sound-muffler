@@ -4,7 +4,16 @@
   "version": "1.2",
   "description": "multi band sound muffle and boost tool with time rules for youtube videos",
   "permissions": ["storage", "activeTab"],
+  "icons": {
+    "16": "icon.jpg",
+    "48": "icon.jpg",
+    "128": "icon.jpg"
+  },
   "action": {
+    "default_icon": {
+      "16": "icon.jpg",
+      "48": "icon.jpg"
+    },
     "default_title": "toggle muffle and boost studio"
   },
   "background": {
