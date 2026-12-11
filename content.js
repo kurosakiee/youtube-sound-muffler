@@ -236,6 +236,7 @@
 
   const engine = new MuffleAudioEngine();
   let uiContainer = null;
+  let uiCreationPromise = null;
   let currentVideoId = null;
   let presets = {};
   let schedule = [];
@@ -260,20 +261,33 @@
   }
 
   async function createUI() {
-    if (uiContainer) return;
+    if (uiContainer) return uiContainer;
+    if (uiCreationPromise) return uiCreationPromise;
 
-    presets = await MuffleStorage.getPresets();
-    const html = await loadUITemplate();
+    uiCreationPromise = (async () => {
+      presets = await MuffleStorage.getPresets();
+      const html = await loadUITemplate();
 
-    uiContainer = document.createElement("div");
-    uiContainer.id = "yt-muffle-hud";
-    uiContainer.innerHTML = html;
+      const el = document.createElement("div");
+      el.id = "yt-muffle-hud";
+      el.style.display = "none";
+      el.innerHTML = html;
 
-    document.body.appendChild(uiContainer);
-    renderSliders();
-    refreshPresetDropdowns();
-    bindUIEvents();
-    makeDraggable(uiContainer, document.getElementById("yt-muffle-header"));
+      document.body.appendChild(el);
+      uiContainer = el;
+
+      renderSliders();
+      refreshPresetDropdowns();
+      bindUIEvents();
+      makeDraggable(uiContainer, document.getElementById("yt-muffle-header"));
+      return uiContainer;
+    })();
+
+    try {
+      return await uiCreationPromise;
+    } finally {
+      uiCreationPromise = null;
+    }
   }
 
   function renderSliders() {
@@ -528,9 +542,9 @@
 
   chrome.runtime.onMessage.addListener(async (msg) => {
     if (msg.action === "TOGGLE_UI") {
-      await createUI();
+      const el = await createUI();
       await syncVideoState(false);
-      uiContainer.style.display = uiContainer.style.display === "none" ? "block" : "none";
+      el.style.display = el.style.display === "none" ? "block" : "none";
     }
   });
 })();
