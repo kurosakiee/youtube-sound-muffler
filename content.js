@@ -296,8 +296,7 @@
     delBtn.id = "muffle-delete-preset";
     delBtn.className = "muffle-btn danger";
     delBtn.textContent = "delete preset";
-    delBtn.style.marginLeft = "4px";
-    loadBtn.parentNode.insertBefore(delBtn, loadBtn.nextSibling);
+    loadBtn.insertAdjacentElement("afterend", delBtn);
   }
 
   async function createUI() {
@@ -347,17 +346,15 @@
       if (slider) slider.value = Math.min(18, currentVal);
       input.value = formatted;
       input.style.display = "none";
-      labelSpan.textContent = `${formatted} db`;
+      labelSpan.textContent = `${formatted} dB`;
       labelSpan.style.display = "inline";
       lockBtn.textContent = "unlock";
-      lockBtn.classList.add("active");
     } else {
       input.style.display = "inline-block";
       labelSpan.style.display = "none";
       input.value = formatted;
       resizeDynamicInput(input);
       lockBtn.textContent = "lock";
-      lockBtn.classList.remove("active");
     }
   }
 
@@ -370,12 +367,12 @@
       const div = document.createElement("div");
       div.className = "band-control";
       div.innerHTML = `
-        <div class="band-label" style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
+        <div class="band-label">
           <span>${band.label}</span>
-          <span style="display:inline-flex; align-items:center; gap:4px;">
-            <input type="text" id="val-${band.id}" value="0" aria-label="${band.label} db" style="width:3ch; min-width:3ch; padding:1px 4px; font-size:11px; background:#181818; color:#fff; border:1px solid #444; border-radius:3px;">
-            <span id="locked-label-${band.id}" style="display:none; font-size:11px;">0 db</span>
-            <button type="button" id="lock-${band.id}" class="muffle-btn" style="padding:1px 6px; font-size:10px;">lock</button>
+          <span>
+            <input type="text" id="val-${band.id}" value="0" aria-label="${band.label} dB" style="width:3ch; min-width:2ch; padding:0 2px; font-size:inherit; font-family:inherit; background:transparent; color:inherit; border:none; border-bottom:1px solid currentColor; text-align:right;">
+            <span id="locked-label-${band.id}" style="display:none;">0 dB</span>
+            <button type="button" id="lock-${band.id}" class="muffle-btn" style="padding:0 4px; font-size:10px; margin-left:4px;">lock</button>
           </span>
         </div>
         <input type="range" id="slider-${band.id}" min="-40" max="18" step="1" value="0">
@@ -396,7 +393,7 @@
         resizeDynamicInput(textInput);
         if (bandLockedState[band.id]) {
           const labelSpan = document.getElementById(`locked-label-${band.id}`);
-          if (labelSpan) labelSpan.textContent = `${formatted} db`;
+          if (labelSpan) labelSpan.textContent = `${formatted} dB`;
         }
       });
 
@@ -445,7 +442,7 @@
         resizeDynamicInput(input);
       }
       if (labelSpan) {
-        labelSpan.textContent = `${formatted} db`;
+        labelSpan.textContent = `${formatted} dB`;
       }
     });
   }
