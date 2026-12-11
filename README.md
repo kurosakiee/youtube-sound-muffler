@@ -1,6 +1,6 @@
 # yt frequency muffle and boost studio
 
-project built to lower or raise sound levels on youtube videos at set times or on demand using separate sound bands and saved rules
+chrome equalizer and sound muffler extension built to lower or raise sound levels on youtube videos at set times or on demand using separate sound bands and saved rules
 
 ## main parts
 
@@ -16,9 +16,10 @@ project built to lower or raise sound levels on youtube videos at set times or o
 
 - manifest.json - extension setup and content script entry
 - background.js - handles toolbar click and toggles box
-- content.js - storage class audio filter and boost chain floating box ui and time check loop
+- content.js - storage class audio filter and boost chain ui wiring and time check loop
+- ui.html - layout for the floating box
 - styles.css - styling for the floating box
-- .gitignore - ignores system and log files
+- icon.jpg - extension icon
 
 ## setup
 
