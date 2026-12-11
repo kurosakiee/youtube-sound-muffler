@@ -253,51 +253,21 @@
     return `${m}:${s}`;
   }
 
+  async function loadUITemplate() {
+    const url = chrome.runtime.getURL("ui.html");
+    const response = await fetch(url);
+    return response.text();
+  }
+
   async function createUI() {
     if (uiContainer) return;
 
     presets = await MuffleStorage.getPresets();
+    const html = await loadUITemplate();
 
     uiContainer = document.createElement("div");
     uiContainer.id = "yt-muffle-hud";
-    uiContainer.innerHTML = `
-      <div id="yt-muffle-header">
-        <span>muffle and boost studio</span>
-        <button id="muffle-close-btn" class="muffle-btn" style="padding:2px 6px;">x</button>
-      </div>
-      <div class="muffle-body">
-        <div class="muffle-row">
-          <button id="muffle-toggle-power" class="muffle-btn" style="flex:1;">start engine</button>
-          <button id="muffle-limiter-btn" class="muffle-btn active">limiter on</button>
-          <span id="muffle-status" style="font-size:11px; color:#888;">paused</span>
-        </div>
-
-        <div id="muffle-sliders"></div>
-
-        <hr style="border-color:#2c2c35; margin:10px 0;">
-
-        <div style="font-weight:600; margin-bottom:5px;">presets</div>
-        <div class="muffle-row">
-          <select id="muffle-preset-select" class="muffle-select" style="flex:1;"></select>
-          <button id="muffle-load-preset" class="muffle-btn">apply</button>
-        </div>
-        <div class="muffle-row">
-          <input id="muffle-new-preset-name" class="muffle-input" placeholder="preset name..." style="flex:1;">
-          <button id="muffle-save-preset" class="muffle-btn">save</button>
-        </div>
-
-        <hr style="border-color:#2c2c35; margin:10px 0;">
-
-        <div style="font-weight:600; margin-bottom:5px;">timestamps</div>
-        <div class="muffle-row">
-          <input id="muffle-time-input" type="number" step="0.1" min="0" class="muffle-input" placeholder="sec" style="width:62px;">
-          <button id="muffle-now-btn" class="muffle-btn">now</button>
-          <select id="muffle-auto-preset" class="muffle-select" style="flex:1;"></select>
-          <button id="muffle-add-rule" class="muffle-btn">+</button>
-        </div>
-        <div id="muffle-schedule-list"></div>
-      </div>
-    `;
+    uiContainer.innerHTML = html;
 
     document.body.appendChild(uiContainer);
     renderSliders();

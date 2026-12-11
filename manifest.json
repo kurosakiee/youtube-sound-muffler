@@ -26,5 +26,11 @@
       "js": ["content.js"],
       "run_at": "document_idle"
     }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["ui.html"],
+      "matches": ["*://*.youtube.com/*"]
+    }
   ]
 }
