@@ -34,6 +34,16 @@
       return presets;
     }
 
+    static async deletePreset(name) {
+      const cleanName = String(name || "").trim();
+      const presets = await this.getPresets();
+      if (cleanName && cleanName in presets) {
+        delete presets[cleanName];
+        await chrome.storage.local.set({ presets });
+      }
+      return presets;
+    }
+
     static async getVideoSchedule(videoId) {
       if (!videoId) return [];
       const data = await chrome.storage.local.get("schedules");
@@ -218,9 +228,10 @@
       const numeric = Number(dbValue);
       if (Number.isNaN(numeric) || !(bandId in this.currentGains)) return;
 
-      this.currentGains[bandId] = numeric;
+      const clamped = Math.max(-40, Math.min(22, numeric));
+      this.currentGains[bandId] = clamped;
       if (this.isActive && this.filters[bandId] && this.ctx) {
-        this.filters[bandId].gain.setTargetAtTime(numeric, this.ctx.currentTime, 0.03);
+        this.filters[bandId].gain.setTargetAtTime(clamped, this.ctx.currentTime, 0.03);
       }
     }
 
@@ -241,6 +252,7 @@
   let presets = {};
   let schedule = [];
   let lastAppliedRuleIndex = -1;
+  const bandLockedState = { sub: false, bass: false, mid: false, highMid: false, treble: false };
 
   function getVideoId() {
     const params = new URLSearchParams(window.location.search);
@@ -254,10 +266,38 @@
     return `${m}:${s}`;
   }
 
+  function formatDbValue(val) {
+    const num = Number(val);
+    if (Number.isNaN(num)) return "0";
+    return String(Number(num.toFixed(4)));
+  }
+
+  function clampDb(val) {
+    return Math.max(-40, Math.min(22, val));
+  }
+
+  function resizeDynamicInput(inputEl) {
+    if (!inputEl) return;
+    const len = Math.max(2, String(inputEl.value || "").length + 1);
+    inputEl.style.width = `${Math.min(10, len)}ch`;
+  }
+
   async function loadUITemplate() {
     const url = chrome.runtime.getURL("ui.html");
     const response = await fetch(url);
     return response.text();
+  }
+
+  function ensureDeletePresetButton() {
+    const loadBtn = document.getElementById("muffle-load-preset");
+    if (!loadBtn || document.getElementById("muffle-delete-preset")) return;
+
+    const delBtn = document.createElement("button");
+    delBtn.id = "muffle-delete-preset";
+    delBtn.className = "muffle-btn danger";
+    delBtn.textContent = "delete preset";
+    delBtn.style.marginLeft = "4px";
+    loadBtn.parentNode.insertBefore(delBtn, loadBtn.nextSibling);
   }
 
   async function createUI() {
@@ -276,6 +316,7 @@
       document.body.appendChild(el);
       uiContainer = el;
 
+      ensureDeletePresetButton();
       renderSliders();
       refreshPresetDropdowns();
       bindUIEvents();
@@ -290,6 +331,36 @@
     }
   }
 
+  function setBandLocked(bandId, locked, valOverride = null) {
+    bandLockedState[bandId] = Boolean(locked);
+    const slider = document.getElementById(`slider-${bandId}`);
+    const input = document.getElementById(`val-${bandId}`);
+    const labelSpan = document.getElementById(`locked-label-${bandId}`);
+    const lockBtn = document.getElementById(`lock-${bandId}`);
+    if (!input || !labelSpan || !lockBtn) return;
+
+    const currentVal = valOverride !== null ? clampDb(Number(valOverride)) : clampDb(Number(input.value || 0));
+    const formatted = formatDbValue(currentVal);
+
+    if (bandLockedState[bandId]) {
+      engine.setBandGain(bandId, currentVal);
+      if (slider) slider.value = Math.min(18, currentVal);
+      input.value = formatted;
+      input.style.display = "none";
+      labelSpan.textContent = `${formatted} db`;
+      labelSpan.style.display = "inline";
+      lockBtn.textContent = "unlock";
+      lockBtn.classList.add("active");
+    } else {
+      input.style.display = "inline-block";
+      labelSpan.style.display = "none";
+      input.value = formatted;
+      resizeDynamicInput(input);
+      lockBtn.textContent = "lock";
+      lockBtn.classList.remove("active");
+    }
+  }
+
   function renderSliders() {
     const container = document.getElementById("muffle-sliders");
     if (!container) return;
@@ -299,30 +370,82 @@
       const div = document.createElement("div");
       div.className = "band-control";
       div.innerHTML = `
-        <div class="band-label">
+        <div class="band-label" style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
           <span>${band.label}</span>
-          <span id="val-${band.id}">0 dB</span>
+          <span style="display:inline-flex; align-items:center; gap:4px;">
+            <input type="text" id="val-${band.id}" value="0" aria-label="${band.label} db" style="width:3ch; min-width:3ch; padding:1px 4px; font-size:11px; background:#181818; color:#fff; border:1px solid #444; border-radius:3px;">
+            <span id="locked-label-${band.id}" style="display:none; font-size:11px;">0 db</span>
+            <button type="button" id="lock-${band.id}" class="muffle-btn" style="padding:1px 6px; font-size:10px;">lock</button>
+          </span>
         </div>
         <input type="range" id="slider-${band.id}" min="-40" max="18" step="1" value="0">
       `;
       container.appendChild(div);
 
-      const slider = div.querySelector("input");
+      const slider = div.querySelector(`#slider-${band.id}`);
+      const textInput = div.querySelector(`#val-${band.id}`);
+      const lockBtn = div.querySelector(`#lock-${band.id}`);
+
+      resizeDynamicInput(textInput);
+
       slider.addEventListener("input", (e) => {
-        const val = Number(e.target.value);
-        document.getElementById(`val-${band.id}`).textContent = `${val} dB`;
+        const val = clampDb(Number(e.target.value));
         engine.setBandGain(band.id, val);
+        const formatted = formatDbValue(val);
+        textInput.value = formatted;
+        resizeDynamicInput(textInput);
+        if (bandLockedState[band.id]) {
+          const labelSpan = document.getElementById(`locked-label-${band.id}`);
+          if (labelSpan) labelSpan.textContent = `${formatted} db`;
+        }
+      });
+
+      textInput.addEventListener("input", (e) => {
+        resizeDynamicInput(e.target);
+        const raw = e.target.value.trim();
+        if (raw === "" || raw === "-" || raw === "." || raw === "-.") return;
+        const parsed = Number(raw);
+        if (Number.isNaN(parsed)) return;
+        const clamped = clampDb(parsed);
+        if (clamped !== parsed) {
+          e.target.value = formatDbValue(clamped);
+          resizeDynamicInput(e.target);
+        }
+        engine.setBandGain(band.id, clamped);
+        if (slider) slider.value = Math.min(18, clamped);
+      });
+
+      textInput.addEventListener("blur", (e) => {
+        const parsed = Number(e.target.value.trim());
+        const clamped = Number.isNaN(parsed) ? 0 : clampDb(parsed);
+        const formatted = formatDbValue(clamped);
+        e.target.value = formatted;
+        resizeDynamicInput(e.target);
+        engine.setBandGain(band.id, clamped);
+        if (slider) slider.value = Math.min(18, clamped);
+      });
+
+      lockBtn.addEventListener("click", () => {
+        setBandLocked(band.id, !bandLockedState[band.id]);
       });
     });
   }
 
   function syncSlidersToGains(gains) {
     Object.keys(gains).forEach((bandId) => {
+      const clamped = clampDb(Number(gains[bandId]));
+      const formatted = formatDbValue(clamped);
       const slider = document.getElementById(`slider-${bandId}`);
-      const label = document.getElementById(`val-${bandId}`);
-      if (slider && label) {
-        slider.value = gains[bandId];
-        label.textContent = `${gains[bandId]} dB`;
+      const input = document.getElementById(`val-${bandId}`);
+      const labelSpan = document.getElementById(`locked-label-${bandId}`);
+
+      if (slider) slider.value = Math.min(18, clamped);
+      if (input) {
+        input.value = formatted;
+        resizeDynamicInput(input);
+      }
+      if (labelSpan) {
+        labelSpan.textContent = `${formatted} db`;
       }
     });
   }
@@ -442,8 +565,24 @@
       if (presets[name]) {
         engine.applyGains(presets[name]);
         syncSlidersToGains(presets[name]);
+        Object.keys(presets[name]).forEach((bandId) => {
+          if (bandLockedState[bandId]) {
+            setBandLocked(bandId, true, presets[name][bandId]);
+          }
+        });
       }
     });
+
+    const deletePresetBtn = document.getElementById("muffle-delete-preset");
+    if (deletePresetBtn) {
+      deletePresetBtn.addEventListener("click", async () => {
+        const select1 = document.getElementById("muffle-preset-select");
+        const name = select1 ? select1.value : "";
+        if (!name) return;
+        presets = await MuffleStorage.deletePreset(name);
+        refreshPresetDropdowns();
+      });
+    }
 
     document.getElementById("muffle-save-preset").addEventListener("click", async () => {
       const nameInput = document.getElementById("muffle-new-preset-name");
@@ -514,6 +653,11 @@
       if (presets[rule.presetName]) {
         engine.applyGains(presets[rule.presetName]);
         syncSlidersToGains(presets[rule.presetName]);
+        Object.keys(presets[rule.presetName]).forEach((bandId) => {
+          if (bandLockedState[bandId]) {
+            setBandLocked(bandId, true, presets[rule.presetName][bandId]);
+          }
+        });
       }
     }
   }, 150);
